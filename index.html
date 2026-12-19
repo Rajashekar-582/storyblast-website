@@ -207,44 +207,65 @@ videoInput.onchange=()=>{const f=videoInput.files[0];if(!f)return;
   document.getElementById('pickVideo').textContent='🎬 '+f.name.slice(0,26);};
 songInput.onchange=()=>{const f=songInput.files[0];if(!f)return;
   document.getElementById('pickSong').textContent='🎵 '+f.name.slice(0,26);};
-let videoFile=null;
-videoInput.addEventListener('change',()=>{videoFile=videoInput.files[0]||null;});
-document.getElementById('shareBtn').onclick=async()=>{
-  const plats=[...document.querySelectorAll('.plat')].filter(p=>p.checked).map(p=>p.dataset.name);
+let videoFile=null, shareStep=0, shareList=[];
+const shareBtn=document.getElementById('shareBtn');
+function selectedPlatforms(){
+  return [...document.querySelectorAll('.plat')].filter(p=>p.checked).map(p=>p.dataset.name);
+}
+function renderStepper(message){
   stepper.style.display='block';
+  stepper.innerHTML='<div class="row active">'+message+'</div>'+
+    shareList.map((n,i)=>'<div class="row '+(i<shareStep?'done':i===shareStep?'active':'')+'"><span>'+(i+1)+'/'+shareList.length+' '+n+'</span><span>'+(i<shareStep?'Done ✓':i===shareStep?'Next':'Waiting')+'</span></div>').join('');
+}
+function updateShareButton(){
+  const plats=selectedPlatforms();
+  if(shareStep>0 && shareStep<shareList.length){
+    shareBtn.textContent='Next: share to '+shareList[shareStep]+' ('+(shareStep+1)+'/'+shareList.length+')';
+  }else if(plats.length){
+    shareBtn.textContent='Share to '+plats[0]+' first (1/'+plats.length+')';
+  }else{
+    shareBtn.textContent='Share my video';
+  }
+}
+document.querySelectorAll('.plat').forEach(c=>c.addEventListener('change',()=>{shareStep=0;shareList=[];updateShareButton();}));
+videoInput.addEventListener('change',()=>{videoFile=videoInput.files[0]||null;shareStep=0;shareList=[];updateShareButton();});
+updateShareButton();
+shareBtn.onclick=async()=>{
   if(!videoFile){
-    stepper.innerHTML='<div class="row active">🎬 Pick a video first, then tap Share my video.</div>';
+    stepper.style.display='block';
+    stepper.innerHTML='<div class="row active">🎬 Pick a video first, then tap Share.</div>';
     return;
   }
-  if(!plats.length){
-    stepper.innerHTML='<div class="row active">Turn on at least one platform 🙂</div>';
+  if(shareStep===0) shareList=selectedPlatforms();
+  if(!shareList.length){
+    stepper.style.display='block';
+    stepper.innerHTML='<div class="row active">Select Instagram / WhatsApp / Snapchat first 🙂</div>';
     return;
   }
-  // Real sharing from a website: the phone's share sheet with the actual
-  // video file. Websites cannot post directly to Instagram/WhatsApp/
-  // Snapchat (no web API allows it) - the user picks the app in the sheet,
-  // exactly like the mobile app's guided flow. Repeat per platform.
+  if(shareStep>=shareList.length){shareStep=0;shareList=selectedPlatforms();}
+  const target=shareList[shareStep];
   const shareData={files:[videoFile],title:'StoryBlast',text:'My story via StoryBlast'};
   if(navigator.canShare && navigator.canShare(shareData)){
-    stepper.innerHTML='<div class="row active">Opening share sheet — choose '+plats[0]+' there…</div>'+
-      plats.map((n,i)=>'<div class="row"><span>'+(i+1)+'/'+plats.length+' '+n+'</span><span>'+(i===0?'Share now':'Tap Share again after')+'</span></div>').join('')+
-      '<div class="row">Tip: tap Share once per app — Instagram, then WhatsApp, then Snapchat.</div>';
+    renderStepper('Opening share sheet — tap '+target+' there, post it, then come back.');
     try{
       await navigator.share(shareData);
-      stepper.firstChild.innerHTML='<span>Shared ✓ Tap Share again for the next app.</span>';
-    }catch(e){
-      if(e && e.name!=='AbortError'){
-        stepper.firstChild.innerHTML='<span>Share failed: '+(e.message||e)+'</span>';
+      shareStep++;
+      if(shareStep<shareList.length){
+        renderStepper(target+' done ✓ Now tap the button for '+shareList[shareStep]+'.');
       }else{
-        stepper.firstChild.innerHTML='<span>Share cancelled — tap Share my video to try again.</span>';
+        renderStepper('All done 🎉 Shared to '+shareList.join(', ')+'.');
+        shareStep=0;
       }
+      updateShareButton();
+    }catch(e){
+      renderStepper(e && e.name==='AbortError'
+        ? 'Cancelled — tap the button to share to '+target+'.'
+        : 'Share failed: '+((e&&e.message)||e));
     }
   }else{
-    // Fallback: download the video so the user can post it manually.
     const a=document.createElement('a');
     a.href=URL.createObjectURL(videoFile);a.download=videoFile.name;a.click();
-    stepper.innerHTML='<div class="row active">This browser can’t share files directly, so your video was downloaded.</div>'+
-      '<div class="row">Open Instagram/WhatsApp/Snapchat and pick it from your gallery.</div>';
+    renderStepper('This browser can’t share files directly, so your video was downloaded. Open '+target+' and pick it from your gallery.');
   }
 };
 </script>

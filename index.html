@@ -104,7 +104,7 @@
       <div class="screen">
         <video id="preview" loop muted playsinline></video>
         <div class="app-title">StoryBlast</div>
-        <div class="app-sub">Try the demo — pick your own video</div>
+        <div class="app-sub">Pick your video, then Share opens your phone’s share sheet</div>
         <button class="pick" id="pickVideo">🎬 Pick a video</button>
         <button class="pick" id="pickSong">🎵 Pick a song (optional)</button>
         <input type="file" id="videoInput" accept="video/*" hidden />
@@ -115,7 +115,7 @@
           <label>Snapchat <input type="checkbox" class="plat" data-name="Snapchat" checked /></label>
         </div>
         <div class="stepper" id="stepper"></div>
-        <button class="share-btn" id="shareBtn">Share Everywhere</button>
+        <button class="share-btn" id="shareBtn">Share my video</button>
       </div>
     </div>
   </header>
@@ -150,7 +150,7 @@
       <a class="btn btn-primary" href="https://github.com/Rajashekar-582/storyblast/actions">⬇ Download APK (GitHub Actions)</a>
       <a class="btn btn-ghost" href="https://github.com/Rajashekar-582/storyblast">View source on GitHub</a>
     </div>
-    <p class="section-sub" style="margin-top:18px;font-size:14px">Open the latest “Build Android APK” run and download the <strong>storyblast-apk</strong> artifact.</p>
+    <p class="section-sub" style="margin-top:18px;font-size:14px">Open the latest “Build Android APK” run and download the <strong>storyblast-apk</strong> artifact. Note: this website can share your video file via your phone’s share sheet, but only the mobile app mixes the song in and guides you app-by-app — no website can post directly to Instagram/WhatsApp/Snapchat.</p>
   </section>
 
   <section>
@@ -207,17 +207,45 @@ videoInput.onchange=()=>{const f=videoInput.files[0];if(!f)return;
   document.getElementById('pickVideo').textContent='🎬 '+f.name.slice(0,26);};
 songInput.onchange=()=>{const f=songInput.files[0];if(!f)return;
   document.getElementById('pickSong').textContent='🎵 '+f.name.slice(0,26);};
-document.getElementById('shareBtn').onclick=()=>{
+let videoFile=null;
+videoInput.addEventListener('change',()=>{videoFile=videoInput.files[0]||null;});
+document.getElementById('shareBtn').onclick=async()=>{
   const plats=[...document.querySelectorAll('.plat')].filter(p=>p.checked).map(p=>p.dataset.name);
-  if(!plats.length){stepper.style.display='block';stepper.innerHTML='<div class="row">Turn on at least one platform 🙂</div>';return;}
   stepper.style.display='block';
-  stepper.innerHTML='<div class="row active">Rendering 1080×1920…</div>'+plats.map((n,i)=>'<div class="row" id="step'+i+'"><span>'+(i+1)+'/'+plats.length+' '+n+'</span><span>Waiting</span></div>').join('');
-  plats.forEach((n,i)=>setTimeout(()=>{
-    const row=document.getElementById('step'+i);row.classList.add('active');row.lastChild.textContent='Opening…';
-    setTimeout(()=>{row.classList.remove('active');row.classList.add('done');row.lastChild.textContent='Done ✓';
-      if(i===plats.length-1)stepper.firstChild.innerHTML='<span>All shared 🎉 (demo)</span>';
-    },900);
-  },700+i*1300));
+  if(!videoFile){
+    stepper.innerHTML='<div class="row active">🎬 Pick a video first, then tap Share my video.</div>';
+    return;
+  }
+  if(!plats.length){
+    stepper.innerHTML='<div class="row active">Turn on at least one platform 🙂</div>';
+    return;
+  }
+  // Real sharing from a website: the phone's share sheet with the actual
+  // video file. Websites cannot post directly to Instagram/WhatsApp/
+  // Snapchat (no web API allows it) - the user picks the app in the sheet,
+  // exactly like the mobile app's guided flow. Repeat per platform.
+  const shareData={files:[videoFile],title:'StoryBlast',text:'My story via StoryBlast'};
+  if(navigator.canShare && navigator.canShare(shareData)){
+    stepper.innerHTML='<div class="row active">Opening share sheet — choose '+plats[0]+' there…</div>'+
+      plats.map((n,i)=>'<div class="row"><span>'+(i+1)+'/'+plats.length+' '+n+'</span><span>'+(i===0?'Share now':'Tap Share again after')+'</span></div>').join('')+
+      '<div class="row">Tip: tap Share once per app — Instagram, then WhatsApp, then Snapchat.</div>';
+    try{
+      await navigator.share(shareData);
+      stepper.firstChild.innerHTML='<span>Shared ✓ Tap Share again for the next app.</span>';
+    }catch(e){
+      if(e && e.name!=='AbortError'){
+        stepper.firstChild.innerHTML='<span>Share failed: '+(e.message||e)+'</span>';
+      }else{
+        stepper.firstChild.innerHTML='<span>Share cancelled — tap Share my video to try again.</span>';
+      }
+    }
+  }else{
+    // Fallback: download the video so the user can post it manually.
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(videoFile);a.download=videoFile.name;a.click();
+    stepper.innerHTML='<div class="row active">This browser can’t share files directly, so your video was downloaded.</div>'+
+      '<div class="row">Open Instagram/WhatsApp/Snapchat and pick it from your gallery.</div>';
+  }
 };
 </script>
 </body>

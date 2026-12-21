@@ -11,7 +11,7 @@ Pick a video, add a song, render a 1080×1920 clip, then share through each sele
 
 ## Author
 
-**Rajashekar Nerella** — Data Engineer, Quadrant Technologies, Hyderabad
+**Rajashekar Nerella** — Data Engineer, Hyderabad
 
 - Portfolio: https://rajashekar-582.github.io/nerella/
 - LinkedIn: https://www.linkedin.com/in/nerellarajashekar/
